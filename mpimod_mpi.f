@@ -11,6 +11,7 @@
       module mpimod
 c     -------------
       implicit none
+c-- TODO: use mpi[_f08], avoid MPI_BYTE for derived type
       INCLUDE 'mpif.h'
 c
       integer,parameter :: impi0=0 !the master rank
@@ -347,13 +348,14 @@ c-- dynfr (dynamical ejecta fraction) structure if available
 c
 c
 c
-      subroutine bcast_tbxs(ng)
-c     -------------------------
+      subroutine bcast_tbxs(ng,lgetzbar)
+c     ----------------------------------
       use tbxsmod,ntemp=>tb_ntemp,nrho=>tb_nrho,nelem=>tb_nelem
       use elemdatamod, only: elem_neldata
       use inputstrmod, only: str_nabund,str_iabund
       implicit none
       integer, intent(in) :: ng
+      logical, intent(in) :: lgetzbar
 ************************************************************************
 * broadcast Fontes permanent opacity table
 ************************************************************************
@@ -370,6 +372,10 @@ c
         allocate(tb_ielem(nelem))
         allocate(tb_sig(ntemp,nrho,nelem))
         allocate(tb_cap(ng,ntemp,nrho,nelem))
+c-- lgetzbar = in_gettbzbar (should be broadcast by bcast_permanent)
+        if (lgetzbar) then
+          allocate(tb_zbar(ntemp,nrho,nelem))
+        endif
       endif
 c-- ielem
       call mpi_bcast(tb_ielem,nelem,MPI_INTEGER,
@@ -388,6 +394,12 @@ c-- cap
       n=ng*ntemp*nrho*nelem
       call mpi_bcast(tb_cap,n,MPI_REAL,
      &   impi0,MPI_COMM_WORLD,ierr)
+c-- (optional) zbar
+      if (lgetzbar) then
+        n = ntemp*nrho*nelem
+        call mpi_bcast(tb_zbar,n,MPI_REAL8,
+     &      impi0,MPI_COMM_WORLD,ierr)
+      endif
 c
       end subroutine bcast_tbxs
 c

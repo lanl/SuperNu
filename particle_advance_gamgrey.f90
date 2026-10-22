@@ -25,14 +25,6 @@ subroutine particle_advance_gamgrey(nmpi)
   use fluxmod
   implicit none
   integer,intent(in) :: nmpi
-!##################################################
-  !This subroutine propagates all existing particles that are not vacant
-  !during a time step.  Particles may generally undergo a physical interaction
-  !with the gas, cross a spatial cell boundary, or be censused for continued
-  !propagation in the next time step.  Currently DDMC and IMC particle events
-  !are being handled in separate subroutines but this may be changed to reduce
-  !total subroutine calls in program.
-!##################################################
   integer :: ierr
   integer :: nhere, nemit, ndmy
   real*8 :: r1, edep, help

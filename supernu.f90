@@ -118,12 +118,12 @@ program supernu
   if(lmpi0.and..not.in_notbopac) then
      if(in_opfmthdf5) then
 #ifdef USE_HDF5
-        call read_tbxs_hdf5
+        call read_tbxs_hdf5(in_gettbzbar)
 #else
         error stop "in_opfmthdf5='T' but compiled w/o HDF5"
 #endif
      else
-        call read_tbxs
+        call read_tbxs(in_gettbzbar)
      endif
 !-- short cut
      lopac=[in_notbbbopac,in_notbbfopac , &
@@ -131,7 +131,7 @@ program supernu
      call coarsen_tbxs(lopac,grp_ng,grp_wl)
   endif
   !-- broadcast permanent opacity table
-  if(.not.in_notbopac) call bcast_tbxs(grp_ng) !MPI (tbxs opacity should be the same here)
+  if(.not.in_notbopac) call bcast_tbxs(grp_ng,in_gettbzbar) !MPI
 
 !-- read source data
   lsrctable = in_srctype=='tabl'

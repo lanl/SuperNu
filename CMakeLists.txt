@@ -1,5 +1,5 @@
-#-- require at least cmake version 3.8
-cmake_minimum_required (VERSION 3.8)
+#-- require at least cmake version 3.20
+cmake_minimum_required (VERSION 3.20)
 
 #-- specify configuration options
 option (USE_MPI "USE_MPI" ON)

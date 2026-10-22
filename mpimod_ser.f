@@ -67,10 +67,11 @@ c
       end subroutine scatter_inputstruct
 c
 c
-      subroutine bcast_tbxs(ng)
-c     -------------------------
+      subroutine bcast_tbxs(ng,lgetzbar)
+c     ----------------------------------
       implicit none
       integer,intent(in) :: ng
+      logical, intent(in) :: lgetzbar
 ************************************************************************
       integer :: dmy
       dmy = ng !use the intent(in) variable

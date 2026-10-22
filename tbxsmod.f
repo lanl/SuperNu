@@ -19,6 +19,8 @@ c-- number of tabulated elements, densities, temperatures
 c-- density, temperature table points
       real*8 :: tb_rho(tb_nrho) !(nrho)
       real*8 :: tb_temp(tb_ntemp) !(ntemp)
+c-- (optional) z-bar (1-1 with table temperatures for a given element)
+      real*8,allocatable :: tb_zbar(:,:,:) !(ntemp,nrho,nelem)
 c-- raw table input
       real*8,allocatable,private :: tb_raw(:,:,:,:,:) !(ncol,ngr,ntemp,nrho,nelem)
 c-- grey scattering opacity
@@ -41,18 +43,20 @@ c
 c     -----------------------
       implicit none
       if(allocated(tb_ielem)) deallocate(tb_ielem)
+      if(allocated(tb_zbar)) deallocate(tb_zbar)
       if(allocated(tb_sig)) deallocate(tb_sig)
       if(allocated(tb_cap)) deallocate(tb_cap)
       end subroutine tbxs_dealloc
 c
 c
 c
-      subroutine read_tbxs
-c     --------------------
+      subroutine read_tbxs(lgetzbar)
+c     ------------------------------
       use miscmod, only:lcase
       use elemdatamod, only: elem_neldata, elem_data
       use inputstrmod, only: str_nabund,str_iabund
       implicit none
+      logical, intent(in) :: lgetzbar
 ************************************************************************
 * Read Chris Fontes opacity data tables to total opacity array.
 ************************************************************************
@@ -62,7 +66,7 @@ c     --------------------
       character(9),parameter :: word3='gcc.table'
       integer :: istat,ierr
       integer :: ielem,itemp,irho,iirho,l
-      real*8 :: dmy
+      real*8 :: dmy, dmy2
       character(6) :: sdmy
       character(2) :: fid,fnum
       character(20) :: fname
@@ -85,6 +89,11 @@ c-- store correct indices from elem_data
           tb_ielem(l)=ielem
         endif
       enddo
+c
+c-- zbar table
+      if (lgetzbar) then
+        allocate(tb_zbar(tb_ntemp,tb_nrho,tb_nelem))
+      endif
 c
 c-- raw table
       allocate(tb_raw(ncol,ngr,tb_ntemp,tb_nrho,tb_nelem))
@@ -120,7 +129,12 @@ c-- require all possible data (for now)
         endif
         do itemp=1,tb_ntemp
 c-- temperature value
-          read(4,*) sdmy, dmy, tb_temp(itemp)
+          if (lgetzbar) then
+            read(4,*) sdmy, dmy, tb_temp(itemp), dmy2,
+     &           tb_zbar(itemp,tb_nrho-irho+1,l)
+          else
+            read(4,*) sdmy, dmy, tb_temp(itemp)
+          endif
           read(4,*)
 c-- all data at temp-rho(-elem) point
           read(4,*,iostat=ierr) tb_raw(:,:,itemp,tb_nrho-irho+1,l)
@@ -137,19 +151,37 @@ c-- ensure no residual file data
         close(4)
       enddo
       enddo
+c$$$c
+c$$$c-- check zbar increases with temperature at each density
+c$$$      if (lgetzbar) then
+c$$$        do l=1,tb_nelem
+c$$$          do irho=1,tb_nrho
+c$$$            dmy = tb_zbar(1,irho,l)
+c$$$            do itemp=2,tb_ntemp
+c$$$              if (dmy > tb_zbar(itemp,irho,l)) then
+c$$$                write(6,*) 'zbr at low temp = ', dmy
+c$$$                write(6,*) 'zbr at high temp = ', tb_zbar(itemp,irho,l)
+c$$$                stop 'tb_zbar non-monotonic in temperature'
+c$$$              endif
+c$$$              dmy = tb_zbar(itemp,irho,l)
+c$$$            enddo
+c$$$          enddo
+c$$$        enddo
+c$$$      endif
 c
       end subroutine read_tbxs
 c
 c
 c
 #ifdef USE_HDF5
-      subroutine read_tbxs_hdf5
-c     --------------------
+      subroutine read_tbxs_hdf5(lgetzbar)
+c     -----------------------------------
       use miscmod, only:lcase
       use elemdatamod, only: elem_neldata, elem_data
       use inputstrmod, only: str_nabund,str_iabund
       use h5aux, only: h5_open, h5_close, h5_read, HID_T
       implicit none
+      logical, intent(in) :: lgetzbar
 ************************************************************************
 * Read Chris Fontes opacity data tables to total opacity array.
 ************************************************************************
@@ -159,7 +191,8 @@ c     --------------------
       character(12), parameter :: fname = 'opacities.h5'
       character(2) :: dsname
       integer(HID_T) :: h5fid
-      double precision, allocatable :: data4(:,:,:,:), data1(:)
+      double precision, allocatable :: data1(:), data2(:,:)
+      double precision, allocatable :: data4(:,:,:,:)
 c
 c-- sanity check
       if(str_nabund==0) stop 'read_tbxs_hdf5: str_nabund=0'
@@ -215,6 +248,18 @@ c-- fix the first column
         enddo
         write (*,*) ".. opacity table for element "//dsname//" read"
       enddo
+c
+c-- (optional) read z-bar data
+      if (lgetzbar) then
+        do l=1,tb_nelem
+c-- skip if not in input structure
+          ielem=tb_ielem(l)
+          call h5_read(data2, h5fid, "zbar_"//dsname)
+c-- invert density columns to increase with increasing index
+          tb_zbar(:,:,l) = data2(:, tb_nrho:1:-1)
+          write (*,*) ".. z-bar table for element "//dsname//" read"
+        enddo
+      endif
 c
 c-- cleanup
       call h5_close(h5fid)

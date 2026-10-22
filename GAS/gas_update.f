@@ -157,7 +157,7 @@ c-- initialize opacity
         gas_sig = 0d0
         gas_cap = 0.0
         if(.not.in_notbopac) then
-          call tabular_opacity
+          call tabular_opacity(in_gettbzbar)
         else
           call physical_opacity(dtempfrac*temp)
         endif
@@ -235,7 +235,7 @@ c-- initialize opacity
         gas_cap = 0.0
 c-- calculate opacities
         if(.not.in_notbopac) then
-          call tabular_opacity
+          call tabular_opacity(in_gettbzbar)
         else
           call physical_opacity(temp)
         endif
